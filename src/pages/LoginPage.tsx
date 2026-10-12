@@ -1,47 +1,37 @@
 import { useState } from 'react';
 import { ApiError, api, tokens } from '../api/client';
 import type { User } from '../api/types';
+import { APP_NAME } from '../brand';
 
+/**
+ * Админ самбарын нэвтрэлт — нэр, нууц үгээр.
+ *
+ * Зорчигч, жолоочийн апп OTP-ээр нэвтэрдэг. Админ самбар нь компьютерээс
+ * ажилладаг тул SMS хүлээх шаардлагагүй, нууц үг илүү шуурхай.
+ */
 export default function LoginPage({ onSignedIn }: { onSignedIn: (user: User) => void }) {
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hint, setHint] = useState<string | null>(null);
 
-  const requestOtp = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api.post<{ devCode?: string }>('/auth/otp/request', { phone });
-      setStep('code');
-      if (res.devCode) setHint(`Хөгжүүлэлтийн код: ${res.devCode}`);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Алдаа гарлаа');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const ready = username.trim().length >= 3 && password.length > 0;
 
-  const verify = async () => {
+  const signIn = async () => {
+    if (!ready || busy) return;
     setBusy(true);
     setError(null);
     try {
       const res = await api.post<{ accessToken: string; refreshToken: string; user: User }>(
-        '/auth/otp/verify',
-        { phone, code },
+        '/auth/admin/login',
+        { username, password },
       );
-
-      if (res.user.role !== 'ADMIN') {
-        setError('Энэ дугаарт админ эрх байхгүй байна');
-        return;
-      }
-
       tokens.save(res.accessToken, res.refreshToken);
       onSignedIn(res.user);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Алдаа гарлаа');
+      setPassword('');
     } finally {
       setBusy(false);
     }
@@ -49,46 +39,59 @@ export default function LoginPage({ onSignedIn }: { onSignedIn: (user: User) => 
 
   return (
     <div className="login">
-      <div className="login-box">
-        <h1>🚕 mtaxi админ</h1>
-        <p>{step === 'phone' ? 'Утасны дугаараа оруулна уу' : `+976 ${phone} руу илгээсэн кодыг оруулна уу`}</p>
+      <form
+        className="login-box"
+        onSubmit={(e) => {
+          e.preventDefault();
+          signIn();
+        }}
+      >
+        <img className="login-logo" src="/logo.png" alt="" /><h1>{APP_NAME} админ</h1>
+        <p>Нэвтрэх нэр, нууц үгээ оруулна уу</p>
 
-        {step === 'phone' ? (
-          <>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder="99112233"
-              inputMode="numeric"
-              onKeyDown={(e) => e.key === 'Enter' && phone.length === 8 && requestOtp()}
-              autoFocus
-            />
-            <button className="primary" disabled={phone.length !== 8 || busy} onClick={requestOtp}>
-              {busy ? 'Илгээж байна...' : 'Код авах'}
-            </button>
-          </>
-        ) : (
-          <>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              placeholder="1234"
-              inputMode="numeric"
-              onKeyDown={(e) => e.key === 'Enter' && code.length === 4 && verify()}
-              autoFocus
-            />
-            <button className="primary" disabled={code.length !== 4 || busy} onClick={verify}>
-              {busy ? 'Шалгаж байна...' : 'Нэвтрэх'}
-            </button>
-            <button style={{ marginTop: 8 }} onClick={() => { setStep('phone'); setCode(''); setHint(null); }}>
-              Дугаар солих
-            </button>
-          </>
+        <label className="field-label" htmlFor="username">Нэвтрэх нэр</label>
+        <input
+          id="username"
+          name="username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoFocus
+        />
+
+        <label className="field-label" htmlFor="password">Нууц үг</label>
+        <div className="password-row">
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? 'text' : 'password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+          />
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'Нууц үгийг нуух' : 'Нууц үгийг харах'}
+            tabIndex={-1}
+          >
+            {showPassword ? 'Нуух' : 'Харах'}
+          </button>
+        </div>
+
+        <button className="primary" type="submit" disabled={!ready || busy}>
+          {busy ? 'Шалгаж байна...' : 'Нэвтрэх'}
+        </button>
+
+        {error && (
+          <p className="error" role="alert" style={{ marginTop: 14, marginBottom: 0, fontSize: 14 }}>
+            {error}
+          </p>
         )}
-
-        {hint && <p className="muted" style={{ marginTop: 14, marginBottom: 0 }}>{hint}</p>}
-        {error && <p className="error" style={{ marginTop: 14, marginBottom: 0, fontSize: 14 }}>{error}</p>}
-      </div>
+      </form>
     </div>
   );
 }

@@ -53,14 +53,25 @@ async function tryRefresh(): Promise<boolean> {
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
-  const res = await fetch(`${BASE}/api${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(tokens.access ? { Authorization: `Bearer ${tokens.access}` } : {}),
-      ...init.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(tokens.access ? { Authorization: `Bearer ${tokens.access}` } : {}),
+        ...init.headers,
+      },
+    });
+  } catch {
+    // fetch нь сүлжээ тасрахад TypeError шиддэг. Үүнийг ApiError болгож
+    // хөрвүүлэхгүй бол дуудагч тал "Алдаа гарлаа" гэсэн ойлгомжгүй
+    // бичиг харуулна — сервер унтарсан ч, нууц үг буруу ч ижилхэн.
+    throw new ApiError(
+      'NETWORK',
+      `Сервер рүү холбогдож чадсангүй (${BASE}). Ажиллаж байгаа эсэхийг шалгана уу.`,
+    );
+  }
 
   if (res.status === 401 && retry && !path.startsWith('/auth/')) {
     if (await tryRefresh()) return request<T>(path, init, false);
@@ -91,6 +102,8 @@ export const api = {
     request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
+  put: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
 
@@ -102,6 +115,14 @@ export const api = {
  *
  * Дуусахад URL.revokeObjectURL-ээр чөлөөлнө.
  */
+/** Эрх шалгадаг CSV-г татаж, файл болгон хадгалуулна */
+export async function downloadFile(path: string, filename: string) {
+  const url = await fetchBlobUrl(path);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export async function fetchBlobUrl(path: string): Promise<string> {
   const res = await fetch(`${BASE}/api${path}`, {
     headers: tokens.access ? { Authorization: `Bearer ${tokens.access}` } : {},

@@ -1,6 +1,7 @@
 :root {
-  --brand: #00a86b;
-  --brand-dark: #00794d;
+  --brand: #ff8000;
+  --brand-dark: #c65f00;
+  --blue: #005efc;
   --ink: #10151c;
   --ink-soft: #5b6570;
   --surface: #f6f7f9;
@@ -40,7 +41,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--ink-soft); font-size: 14px; font-weight: 500;
 }
 .sidebar nav a:hover { background: var(--surface); }
-.sidebar nav a.active { background: rgba(0, 168, 107, 0.1); color: var(--brand-dark); font-weight: 600; }
+.sidebar nav a.active { background: rgba(237, 106, 32, 0.1); color: var(--brand-dark); font-weight: 600; }
 
 .main { flex: 1; padding: 28px 32px; max-width: 1400px; }
 .page-title { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
@@ -74,7 +75,7 @@ tbody tr:hover { background: #fafbfc; }
   display: inline-block; padding: 4px 10px;
   border-radius: 20px; font-size: 12px; font-weight: 600;
 }
-.badge.green { background: rgba(0,168,107,.12); color: var(--brand-dark); }
+.badge.green { background: rgba(0,168,107,.12); color: #1e8449; }
 .badge.gray  { background: #eceff2; color: var(--ink-soft); }
 .badge.amber { background: rgba(245,165,36,.15); color: #9a6600; }
 .badge.red   { background: rgba(224,69,58,.12); color: var(--danger); }
@@ -96,7 +97,7 @@ input, select {
   font: inherit; font-size: 14px; padding: 9px 12px;
   border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
 }
-input:focus, select:focus { outline: 2px solid rgba(0,168,107,.3); outline-offset: -1px; }
+input:focus, select:focus { outline: 2px solid rgba(237,106,32,.3); outline-offset: -1px; }
 
 .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
 .row { display: flex; gap: 10px; align-items: center; }
@@ -117,6 +118,20 @@ input:focus, select:focus { outline: 2px solid rgba(0,168,107,.3); outline-offse
 .login-box p { margin: 0 0 24px; color: var(--ink-soft); font-size: 14px; }
 .login-box input { width: 100%; margin-bottom: 12px; }
 .login-box button { width: 100%; padding: 12px; font-size: 15px; }
+
+.field-label {
+  display: block; margin-bottom: 6px;
+  font-size: 13px; font-weight: 500; color: var(--ink-soft);
+}
+
+/* Нууц үгийн талбар + "Харах" товч зэрэгцүүлнэ */
+.password-row { display: flex; gap: 8px; align-items: start; }
+.password-row input { flex: 1; }
+.password-row button {
+  width: auto; flex: none; padding: 0 12px;
+  align-self: stretch; margin-bottom: 12px;
+  font-size: 13px; white-space: nowrap;
+}
 
 /* --- Хажуугийн хуудас (drawer) --- */
 .drawer-backdrop {
@@ -194,3 +209,132 @@ button.danger {
   border-color: var(--danger);
   color: var(--danger);
 }
+
+/* --- Гэрээний текст (уншихад) --- */
+.agreement-body {
+  white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.6;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 16px; max-height: 60vh; overflow: auto; margin: 0 0 16px;
+}
+
+/* --- Дарж нээгдэх мөр --- */
+tbody tr.clickable { cursor: pointer; }
+tbody tr.clickable:hover { background: rgba(0,168,107,.05); }
+
+/* --- Хажуугийн хуудасны хоёр багана --- */
+.kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.kv-grid .panel { margin-bottom: 16px; }
+@media (max-width: 720px) { .kv-grid { grid-template-columns: 1fr; } }
+
+/* Түлхүүр–утга хүснэгт (хүрээгүй) */
+table.kv td { padding: 5px 0; border: none; font-size: 13px; }
+table.kv td:first-child { color: var(--ink-soft); }
+
+/* Авах → буух цэг */
+.route { display: grid; grid-template-columns: 14px 1fr; column-gap: 10px; row-gap: 10px; align-items: start; }
+.route-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; }
+.route-dot.green { background: var(--brand); }
+.route-dot.red { background: var(--danger); }
+
+.link { color: var(--brand-dark); font-weight: 500; font-size: 13px; }
+.link:hover { text-decoration: underline; }
+
+/* Хүсэлтийн чипүүд */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip {
+  font-size: 12px; padding: 3px 9px; border-radius: 20px;
+  background: #fff; border: 1px solid var(--line); color: var(--ink-soft);
+}
+
+/* Аялалын явцын дараалал */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 6px 0 6px 18px; position: relative; font-size: 13px; color: var(--ink-soft);
+}
+.timeline li::before {
+  content: ''; position: absolute; left: 0; top: 11px;
+  width: 8px; height: 8px; border-radius: 50%; background: var(--line);
+}
+.timeline li.done { color: var(--ink); }
+.timeline li.done::before { background: var(--brand); }
+
+/* Хяналтын самбар — хоёр багана */
+.dash-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .dash-grid { grid-template-columns: 1fr; } }
+
+/* Шинэлэг байдлын цэг (байршил) */
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.dot.green { background: var(--brand); }
+.dot.amber { background: var(--warning); }
+.dot.gray { background: #c5ccd3; }
+
+/* Сэрэмжлүүлгийн мөр */
+.alert-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+.alert {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;
+  background: rgba(245,165,36,.12); color: #9a6600; border: 1px solid rgba(245,165,36,.3);
+}
+.alert:hover { background: rgba(245,165,36,.2); }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- Хажуугийн цэсний тоон тэмдэг --- */
+.sidebar nav a { display: flex; align-items: center; justify-content: space-between; }
+.nav-count {
+  font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px;
+  background: var(--warning); color: #fff; min-width: 20px; text-align: center;
+}
+
+/* --- Хавтас (tabs) --- */
+.tabs { display: inline-flex; gap: 2px; background: #eceff2; padding: 3px; border-radius: 10px; }
+.tabs button { border: none; background: transparent; padding: 6px 12px; font-size: 13px; color: var(--ink-soft); border-radius: 8px; }
+.tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(16,21,28,.08); }
+
+/* Шошго + утга (жижиг) */
+.meta { font-size: 12px; color: var(--ink-soft); }
+.pos { color: #1e8449; font-weight: 600; }
+.neg { color: var(--danger); font-weight: 600; }
+.warn-text { color: #9a6600; }
+
+/* Гурван баганат карт хажуугийн хуудсанд */
+.mini-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.mini-cards .card { padding: 12px 14px; }
+.mini-cards .card .value { font-size: 20px; margin-top: 2px; }
+
+/* Баримтын төрөл бүрийн жижиг товч */
+.doc-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+.doc-pill {
+  width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 700; border: 1px solid var(--line); color: var(--ink-soft); background: #fff;
+}
+.doc-pill.APPROVED { background: rgba(0,168,107,.12); color: var(--brand-dark); border-color: transparent; }
+.doc-pill.PENDING { background: rgba(245,165,36,.15); color: #9a6600; border-color: transparent; }
+.doc-pill.REJECTED { background: rgba(224,69,58,.12); color: var(--danger); border-color: transparent; }
+
+textarea {
+  font: inherit; font-size: 14px; padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+}
+textarea:focus { outline: 2px solid rgba(237,106,32,.3); outline-offset: -1px; }
+
+/* Ачаалж буй хүснэгтийг бүдгэрүүлнэ (анивчихгүй) */
+.dim { opacity: .55; pointer-events: none; transition: opacity .15s; }
+button.chip { cursor: pointer; }
+button.chip:hover { background: var(--surface); color: var(--ink); }
+
+/* --- Баганан диаграм --- */
+.chart { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 8px; }
+.chart-bars { display: flex; align-items: flex-end; gap: 2px; height: 160px; }
+.chart-col { flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative; cursor: default; }
+.chart-bar { width: 100%; background: var(--brand); border-radius: 4px 4px 0 0; transition: opacity .1s; }
+.chart-tip {
+  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; z-index: 2;
+}
+.chart-tip .meta { color: #c5ccd3; }
+.chart-axis { display: flex; gap: 2px; margin-top: 6px; }
+.chart-axis span { flex: 1; text-align: center; font-size: 10px; color: var(--ink-soft); overflow: hidden; }
+
+.logo img { height: 28px; width: auto; vertical-align: middle; margin-right: 8px; }
+.login-logo { height: 72px; width: auto; display: block; margin: 0 auto 12px; }
