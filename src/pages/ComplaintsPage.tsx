@@ -1,68 +1,148 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
-import { useAsync } from '../api/hooks';
+import { useAsync, useDebounced } from '../api/hooks';
 import type { Complaint, Paged } from '../api/types';
-import { AsyncState, Badge, Pager } from '../components/ui';
-import { complaintTypeLabel, dt, phone, roleLabel } from '../components/format';
+import { AsyncState, Badge, DateRange, Pager } from '../components/ui';
+import { ago, complaintTypeLabel, dt, phone, roleLabel } from '../components/format';
 
 const TAKE = 25;
+
+type SortKey = 'created' | 'type' | 'status' | 'resolved';
+type SortDir = 'asc' | 'desc';
+const DEFAULT_DIR: Record<SortKey, SortDir> = { created: 'desc', resolved: 'desc', type: 'asc', status: 'asc' };
+const TYPES = ['RATING', 'LOST_ITEM', 'CANCEL', 'OTHER'] as const;
+const DAY = 86400_000;
 
 export default function ComplaintsPage() {
   const [status, setStatus] = useState<'OPEN' | 'RESOLVED' | ''>('OPEN');
   const [type, setType] = useState('');
+  const [query, setQuery] = useState('');
+  const q = useDebounced(query.trim());
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [sort, setSort] = useState<SortKey>('created');
+  const [dir, setDir] = useState<SortDir>('desc');
   const [skip, setSkip] = useState(0);
   const [open, setOpen] = useState<Complaint | null>(null);
 
-  useEffect(() => { setSkip(0); }, [status, type]);
+  useEffect(() => { setSkip(0); }, [status, type, q, from, to, sort, dir]);
 
   const list = useAsync(
-    () => api.get<Paged<Complaint>>('/admin/complaints', { status: status || undefined, type: type || undefined, take: TAKE, skip }),
-    [status, type, skip],
+    () => api.get<Paged<Complaint>>('/admin/complaints', { status: status || undefined, type: type || undefined, q: q || undefined, from: from || undefined, to: to || undefined, sort, dir, take: TAKE, skip }),
+    [status, type, q, from, to, sort, dir, skip],
   );
+
+  const sortBy = (key: SortKey) => {
+    if (key === sort) setDir(dir === 'asc' ? 'desc' : 'asc');
+    else { setSort(key); setDir(DEFAULT_DIR[key]); }
+  };
+  const th = (key: SortKey, label: string) => (
+    <th
+      className={`sortable ${sort === key ? 'sorted' : ''}`}
+      onClick={() => sortBy(key)}
+      title="Дарж эрэмбэлнэ"
+      aria-sort={sort === key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      {label}<span className="sort-arrow">{sort === key ? (dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+    </th>
+  );
+
+  const sum = list.data?.summary;
+  // Анхдагч харагдац (Нээлттэй) нь шүүлтүүр биш — бусад нь идэвхтэй бол л "арилгах" гарна
+  const filtered = !!(q || type || from || to);
+  const clearFilters = () => { setQuery(''); setType(''); setFrom(''); setTo(''); };
 
   return (
     <>
-      <h1 className="page-title">Гомдол, санал</h1>
-      <p className="page-sub">Муу үнэлгээ, мартсан эд зүйл, цуцлалтын гомдол — хянаж шийдвэрлэнэ{list.data ? ` · ${list.data.total}` : ''}</p>
-
-      <div className="toolbar">
-        <div className="tabs">
-          {([['OPEN', 'Нээлттэй'], ['RESOLVED', 'Шийдвэрлэсэн'], ['', 'Бүгд']] as const).map(([v, label]) => (
-            <button key={v} className={status === v ? 'active' : ''} onClick={() => setStatus(v)}>{label}</button>
-          ))}
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div>
+          <h1 className="page-title">Гомдол, санал</h1>
+          <p className="page-sub">Муу үнэлгээ, мартсан эд зүйл, цуцлалтын гомдол — мөр дээр дарж уншаад шийдвэрлэнэ</p>
         </div>
-        <select value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">Бүх төрөл</option>
-          {Object.entries(complaintTypeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
         <div className="spacer" />
-        <button onClick={() => void list.reload()}>Шинэчлэх</button>
+        <button className="sm" onClick={() => void list.reload()}>Шинэчлэх</button>
       </div>
 
-      <AsyncState loading={list.loading} error={list.error} empty={list.data?.items.length === 0} emptyText="Гомдол байхгүй">
+      {/* Төлөвийн табууд тоотойгоо — хийх ажил (Нээлттэй) эхэнд */}
+      <div className="status-tabs">
+        <button className={`${status === 'OPEN' ? 'active' : ''} cst-open`} onClick={() => setStatus('OPEN')}>
+          <i className="st-dot" />Нээлттэй<span className="n">{sum?.byStatus.OPEN ?? 0}</span>
+        </button>
+        <button className={`${status === 'RESOLVED' ? 'active' : ''} cst-resolved`} onClick={() => setStatus('RESOLVED')}>
+          <i className="st-dot" />Шийдвэрлэсэн<span className="n">{sum?.byStatus.RESOLVED ?? 0}</span>
+        </button>
+        <button className={status === '' ? 'active' : ''} onClick={() => setStatus('')}>
+          Бүгд<span className="n">{sum?.all ?? '…'}</span>
+        </button>
+        <span className="status-sep" />
+        {/* Төрлөөр шүүх — тоо нь сонгосон төлөв дотор */}
+        {TYPES.map((t) => (
+          <button key={t} className={`${type === t ? 'active' : ''} ${(sum?.byType?.[t] ?? 0) === 0 && type !== t ? 'zero' : ''}`} onClick={() => setType(type === t ? '' : t)}>
+            {complaintTypeLabel[t]}<span className="n">{sum?.byType?.[t] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="toolbar">
+        <input placeholder="Нэр, утас, аялалын код, агуулга..." value={query} onChange={(e) => setQuery(e.target.value)} style={{ minWidth: 260, flex: '1 1 260px', maxWidth: 380 }} />
+        <DateRange from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); }} allowEmpty compact />
+        {filtered && <button className="sm" onClick={clearFilters}>Шүүлтүүр арилгах</button>}
+      </div>
+
+      <AsyncState
+        loading={list.loading}
+        error={list.error}
+        empty={list.data?.items.length === 0}
+        emptyText={filtered ? 'Шүүлтүүрт таарах гомдол олдсонгүй' : status === 'OPEN' ? 'Нээлттэй гомдол алга — бүгд шийдвэрлэгдсэн' : 'Гомдол байхгүй'}
+      >
         <div className={`table-wrap ${list.refreshing ? 'dim' : ''}`}>
-          <table>
-            <thead><tr><th>Огноо</th><th>Төрөл</th><th>Илгээсэн</th><th>Хариуцагч</th><th>Агуулга</th><th>Аялал</th><th>Төлөв</th></tr></thead>
+          <table className="complaints-table">
+            <thead>
+              <tr>
+                {th('created', 'Ирсэн')}
+                {th('type', 'Төрөл')}
+                <th>Илгээсэн</th>
+                <th>Хариуцагч</th>
+                <th>Агуулга</th>
+                <th>Аялал</th>
+                {th('status', 'Төлөв')}
+              </tr>
+            </thead>
             <tbody>
-              {list.data?.items.map((c) => (
-                <tr key={c.id} className="clickable" onClick={() => setOpen(c)}>
-                  <td className="nowrap muted">{dt(c.createdAt)}</td>
-                  <td className="nowrap"><Badge status={c.type === 'RATING' ? 'REJECTED' : 'NONE'} label={complaintTypeLabel[c.type]} /></td>
-                  <td className="nowrap">{c.author.name ?? 'Нэргүй'}<div className="muted">{phone(c.author.phone)} · {roleLabel[c.author.role]}</div></td>
-                  <td className="nowrap">
-                    {c.target ? (
-                      <>
-                        {c.target.driver ? <Link className="link" to={`/drivers?driver=${c.target.driver.id}`} onClick={(e) => e.stopPropagation()}>{c.target.name ?? 'Нэргүй'}</Link> : (c.target.name ?? 'Нэргүй')}
-                        <div className="muted">{phone(c.target.phone)} · {roleLabel[c.target.role]}</div>
-                      </>
-                    ) : <span className="muted">—</span>}
-                  </td>
-                  <td style={{ maxWidth: 360 }}><div className="ellipsis" title={c.text}>{c.text}</div>{c.resolution && <div className="meta ellipsis">↳ {c.resolution}</div>}</td>
-                  <td className="nowrap">{c.tripId ? <Link className="link" to={`/trips?trip=${c.tripId}`} onClick={(e) => e.stopPropagation()}>{c.tripCode}</Link> : '—'}</td>
-                  <td>{c.status === 'OPEN' ? <Badge status="PENDING" label="Нээлттэй" /> : <Badge status="APPROVED" label="Шийдвэрлэсэн" />}</td>
-                </tr>
-              ))}
+              {list.data?.items.map((c) => {
+                const isOpen = c.status === 'OPEN';
+                const waitingDays = Math.floor((Date.now() - new Date(c.createdAt).getTime()) / DAY);
+                // Нээлттэй гомдол 2 хоногоос удвал улаанаар — хариу хүлээж буй хэрэглэгч байгаа
+                const late = isOpen && waitingDays >= 2;
+                return (
+                  <tr key={c.id} className={`clickable ${isOpen ? (late ? 'cst-late' : 'cst-open') : ''}`} onClick={() => setOpen(c)}>
+                    <td className="nowrap">
+                      <span className="muted">{dt(c.createdAt)}</span>
+                      <div className={late ? 'meta neg' : 'meta'}>{isOpen ? `${ago(c.createdAt)} — хүлээж байна` : ago(c.createdAt)}</div>
+                    </td>
+                    <td className="nowrap"><span className={`ctype ctype-${c.type.toLowerCase()}`}>{complaintTypeLabel[c.type]}</span></td>
+                    <td className="nowrap">{c.author.name ?? 'Нэргүй'}<div className="muted">{phone(c.author.phone)} · {roleLabel[c.author.role]}</div></td>
+                    <td className="nowrap">
+                      {c.target ? (
+                        <>
+                          {c.target.driver ? <Link className="link" to={`/drivers?driver=${c.target.driver.id}`} onClick={(e) => e.stopPropagation()}>{c.target.name ?? 'Нэргүй'}</Link> : (c.target.name ?? 'Нэргүй')}
+                          <div className="muted">{phone(c.target.phone)} · {roleLabel[c.target.role]}</div>
+                        </>
+                      ) : <span className="muted">Платформ</span>}
+                    </td>
+                    <td style={{ minWidth: 220, maxWidth: 380 }}>
+                      <div className="ellipsis" title={c.text}>{c.text}</div>
+                      {c.resolution && <div className="meta ellipsis" title={c.resolution}>Шийдвэр: {c.resolution}</div>}
+                    </td>
+                    <td className="nowrap">{c.tripId ? <Link className="link" to={`/trips?trip=${c.tripId}`} onClick={(e) => e.stopPropagation()}>{c.tripCode}</Link> : <span className="muted">—</span>}</td>
+                    <td className="nowrap">
+                      {isOpen ? <Badge status="PENDING" label="Нээлттэй" /> : <Badge status="APPROVED" label="Шийдвэрлэсэн" />}
+                      {c.resolvedAt && <div className="meta">{dt(c.resolvedAt)}</div>}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

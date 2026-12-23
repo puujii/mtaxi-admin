@@ -3,31 +3,38 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, api, downloadFile } from '../api/client';
 import { useAsync, useDebounced } from '../api/hooks';
 import type { Feedback, Paged, User } from '../api/types';
-import { AsyncState, Badge, Pager } from '../components/ui';
+import { AsyncState, Badge, DateRange, Pager } from '../components/ui';
 import { driverStatusLabel, dt, genderLabel, phone, ratingTagLabel, roleLabel } from '../components/format';
 
 const TAKE = 25;
 type Role = '' | 'PASSENGER' | 'DRIVER' | 'ADMIN';
+
+type SortKey = 'created' | 'name' | 'role' | 'rating' | 'trips' | 'status';
+type SortDir = 'asc' | 'desc';
+const DEFAULT_DIR: Record<SortKey, SortDir> = { created: 'desc', trips: 'desc', rating: 'desc', name: 'asc', role: 'asc', status: 'asc' };
+const ROLE_TABS: Exclude<Role, ''>[] = ['PASSENGER', 'DRIVER', 'ADMIN'];
 
 export default function UsersPage() {
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
   const q = useDebounced(query.trim());
   const [role, setRole] = useState<Role>((params.get('role') as Role) ?? '');
-  const [active, setActive] = useState<'' | 'true' | 'false'>('');
+  const [blockedOnly, setBlockedOnly] = useState(false);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [sort, setSort] = useState<SortKey>('created');
+  const [dir, setDir] = useState<SortDir>('desc');
   const [skip, setSkip] = useState(0);
   const [saving, setSaving] = useState<string | null>(null);
   const [feedbackFor, setFeedbackFor] = useState<User | null>(null);
 
-  useEffect(() => { setSkip(0); }, [q, role, active, from, to]);
+  useEffect(() => { setSkip(0); }, [q, role, blockedOnly, from, to, sort, dir]);
 
   const users = useAsync(
     () => api.get<Paged<User>>('/admin/users', {
-      q: q || undefined, role: role || undefined, active: active || undefined, from: from || undefined, to: to || undefined, take: TAKE, skip,
+      q: q || undefined, role: role || undefined, active: blockedOnly ? 'false' : undefined, from: from || undefined, to: to || undefined, sort, dir, take: TAKE, skip,
     }),
-    [q, role, active, from, to, skip],
+    [q, role, blockedOnly, from, to, sort, dir, skip],
   );
 
   const remove = async (u: User) => {
@@ -56,109 +63,142 @@ export default function UsersPage() {
     }
   };
 
+  const sortBy = (key: SortKey) => {
+    if (key === sort) setDir(dir === 'asc' ? 'desc' : 'asc');
+    else { setSort(key); setDir(DEFAULT_DIR[key]); }
+  };
+  const th = (key: SortKey, label: string, className = '') => (
+    <th
+      className={`sortable ${sort === key ? 'sorted' : ''} ${className}`}
+      onClick={() => sortBy(key)}
+      title="Дарж эрэмбэлнэ"
+      aria-sort={sort === key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      {label}<span className="sort-arrow">{sort === key ? (dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+    </th>
+  );
+
+  const sum = users.data?.summary;
+  const filtered = !!(q || role || blockedOnly || from || to);
+  const clearFilters = () => { setQuery(''); setRole(''); setBlockedOnly(false); setFrom(''); setTo(''); };
+
   return (
     <>
-      <h1 className="page-title">Хэрэглэгч</h1>
-      <p className="page-sub">
-        Бүртгэлтэй хэрэглэгчид — эрх хаах, нээх
-        {users.data ? ` · нийт ${users.data.total}` : ''}
-      </p>
-
-      <div className="toolbar">
-        <div className="tabs">
-          {([['', 'Бүгд'], ['PASSENGER', 'Зорчигч'], ['DRIVER', 'Жолооч'], ['ADMIN', 'Админ']] as const).map(([v, label]) => (
-            <button key={v} className={role === v ? 'active' : ''} onClick={() => setRole(v)}>{label}</button>
-          ))}
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div>
+          <h1 className="page-title">Хэрэглэгч</h1>
+          <p className="page-sub">Бүртгэлтэй хэрэглэгчид — эрх хаах, нээх, устгах. Баганын гарчиг дээр дарж эрэмбэлнэ</p>
         </div>
-        <select value={active} onChange={(e) => setActive(e.target.value as '' | 'true' | 'false')}>
-          <option value="">Бүх төлөв</option>
-          <option value="true">Идэвхтэй</option>
-          <option value="false">Хаагдсан</option>
-        </select>
-        <input
-          placeholder="Нэр эсвэл утас..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={{ minWidth: 220 }}
-        />
-        <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} title="Бүртгүүлсэн огноо — эхлэх" />
-        <span className="muted">—</span>
-        <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} title="Бүртгүүлсэн огноо — дуусах" />
         <div className="spacer" />
         <button className="sm" onClick={() => void exportCsv()}>CSV татах</button>
-        <button onClick={() => void users.reload()}>Шинэчлэх</button>
+        <button className="sm" onClick={() => void users.reload()}>Шинэчлэх</button>
+      </div>
+
+      {/* Эрхийн табууд тоотойгоо + эрх нь хаагдсан хэрэглэгчид */}
+      <div className="status-tabs">
+        <button className={role === '' ? 'active' : ''} onClick={() => setRole('')}>
+          Бүгд<span className="n">{sum?.all ?? '…'}</span>
+        </button>
+        {ROLE_TABS.map((r) => (
+          <button key={r} className={`${role === r ? 'active' : ''} role-${r.toLowerCase()}`} onClick={() => setRole(r)}>
+            <i className="st-dot" />{roleLabel[r] ?? r}<span className="n">{sum?.byStatus[r] ?? 0}</span>
+          </button>
+        ))}
+        <span className="status-sep" />
+        <button className={`${blockedOnly ? 'active' : ''} role-blocked`} onClick={() => setBlockedOnly(!blockedOnly)} title="Эрх нь хаагдсан — апп-д нэвтэрч чадахгүй хэрэглэгчид">
+          <i className="st-dot" />Эрх хаагдсан<span className="n">{sum?.blocked ?? 0}</span>
+        </button>
+      </div>
+
+      <div className="toolbar">
+        <input
+          placeholder="Нэр, утас эсвэл и-мэйл..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          style={{ minWidth: 240, flex: '1 1 240px', maxWidth: 360 }}
+        />
+        <DateRange from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); }} allowEmpty compact />
+        {filtered && <button className="sm" onClick={clearFilters}>Шүүлтүүр арилгах</button>}
       </div>
 
       <AsyncState
         loading={users.loading}
         error={users.error}
         empty={users.data?.items.length === 0}
-        emptyText="Хэрэглэгч олдсонгүй"
+        emptyText={filtered ? 'Шүүлтүүрт таарах хэрэглэгч олдсонгүй' : 'Хэрэглэгч олдсонгүй'}
       >
         <div className={`table-wrap ${users.refreshing ? 'dim' : ''}`}>
-          <table>
+          <table className="users-table">
             <thead>
               <tr>
-                <th>Хэрэглэгч</th>
-                <th>Эрх</th>
+                {th('name', 'Хэрэглэгч')}
+                {th('role', 'Эрх')}
                 <th>Хүйс</th>
-                <th>Үнэлгээ</th>
-                <th className="num">Аялал</th>
-                <th>Бүртгүүлсэн</th>
-                <th>Төлөв</th>
+                {th('rating', 'Үнэлгээ', 'num')}
+                {th('trips', 'Аялал', 'num')}
+                {th('created', 'Бүртгүүлсэн')}
+                {th('status', 'Төлөв')}
                 <th>Үйлдэл</th>
               </tr>
             </thead>
             <tbody>
-              {users.data?.items.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <div><strong>{u.name ?? 'Нэргүй'}</strong></div>
-                    <div className="muted">{phone(u.phone)}{u.email ? ` · ${u.email}` : ''}{u.username ? ` · ${u.username}` : ''}</div>
-                  </td>
-                  <td className="nowrap">
-                    {roleLabel[u.role] ?? u.role}
-                    {u.driver && (
-                      <div className="meta">
-                        <Link className="link" to={`/drivers?driver=${u.driver.id}`}>
-                          {driverStatusLabel[u.driver.status]} →
-                        </Link>
+              {users.data?.items.map((u) => {
+                const deleted = u.phone.startsWith('deleted:');
+                const trips = u._count?.trips ?? 0;
+                return (
+                  <tr key={u.id} className={u.isActive ? '' : 'ust-blocked'}>
+                    <td>
+                      <div><strong>{u.name ?? 'Нэргүй'}</strong></div>
+                      <div className="muted">
+                        {deleted ? 'устгагдсан бүртгэл' : phone(u.phone)}
+                        {u.email ? ` · ${u.email}` : ''}{u.username ? ` · ${u.username}` : ''}
                       </div>
-                    )}
-                  </td>
-                  <td className="muted">{u.gender ? genderLabel[u.gender] : '—'}</td>
-                  <td className="nowrap">
-                    ⭐ {u.rating.toFixed(1)}
-                    {u.ratingCount ? <span className="meta"> ({u.ratingCount})</span> : null}
-                  </td>
-                  <td className="num">
-                    {u._count?.trips ?? 0}
-                    {u.role === 'PASSENGER' && (u._count?.trips ?? 0) > 0 && (
-                      <div className="meta"><Link className="link" to={`/trips?q=${u.phone}`}>харах →</Link></div>
-                    )}
-                  </td>
-                  <td className="nowrap muted">{dt(u.createdAt)}</td>
-                  <td>
-                    <Badge status={u.isActive ? 'APPROVED' : 'SUSPENDED'} label={u.isActive ? 'Идэвхтэй' : 'Хаагдсан'} />
-                  </td>
-                  <td>
-                    <div className="row">
-                      <button className="sm" onClick={() => setFeedbackFor(u)} title="Хүлээн авсан үнэлгээнүүд">Үнэлгээ</button>
-                      <button
-                        className={u.isActive ? 'danger sm' : 'sm'}
-                        disabled={saving === u.id || u.role === 'ADMIN'}
-                        title={u.role === 'ADMIN' ? 'Админ эрхийг эндээс хаахгүй' : undefined}
-                        onClick={() => void toggleActive(u)}
-                      >
-                        {u.isActive ? 'Хаах' : 'Нээх'}
-                      </button>
-                      {u.role !== 'ADMIN' && !u.phone.startsWith('deleted:') && (
-                        <button className="danger sm" disabled={saving === u.id} onClick={() => void remove(u)} title="Бүртгэл устгах">✕</button>
+                    </td>
+                    <td className="nowrap">
+                      <span className={`role-tag role-${u.role.toLowerCase()}`}>{roleLabel[u.role] ?? u.role}</span>
+                      {u.driver && (
+                        <div className="meta" style={{ marginTop: 3 }}>
+                          <Link className="link" to={`/drivers?driver=${u.driver.id}`}>
+                            {driverStatusLabel[u.driver.status]} →
+                          </Link>
+                        </div>
                       )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="muted">{u.gender ? genderLabel[u.gender] : '—'}</td>
+                    <td className="num nowrap">
+                      {u.ratingCount
+                        ? <><span className="star">★</span> {u.rating.toFixed(1)} <span className="meta">({u.ratingCount})</span></>
+                        : <span className="muted" title="Үнэлгээ аваагүй — анхдагч 5.0">—</span>}
+                    </td>
+                    <td className="num">
+                      {u.role === 'PASSENGER' && trips > 0
+                        ? <Link className="link" to={`/trips?q=${u.phone}`} title="Аяллуудыг харах">{trips} →</Link>
+                        : trips}
+                    </td>
+                    <td className="nowrap muted">{dt(u.createdAt)}</td>
+                    <td className="nowrap">
+                      <Badge status={u.isActive ? 'APPROVED' : 'SUSPENDED'} label={u.isActive ? 'Идэвхтэй' : 'Хаагдсан'} />
+                    </td>
+                    <td>
+                      <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                        <button className="sm" onClick={() => setFeedbackFor(u)} title="Хүлээн авсан үнэлгээ, сэтгэгдлүүд">Үнэлгээ</button>
+                        {u.role === 'ADMIN' ? (
+                          <span className="meta" title="Админы эрхийг «Админ хэрэглэгч» хуудаснаас удирдана">Админ хуудаснаас</span>
+                        ) : (
+                          <>
+                            <button className="sm" disabled={saving === u.id} onClick={() => void toggleActive(u)} title={u.isActive ? 'Апп-д нэвтрэх эрхийг хаах' : 'Нэвтрэх эрхийг сэргээх'}>
+                              {u.isActive ? 'Эрх хаах' : 'Эрх нээх'}
+                            </button>
+                            {!deleted && (
+                              <button className="danger sm" disabled={saving === u.id} onClick={() => void remove(u)} title="Бүртгэлийг бүрмөсөн устгах — буцаахгүй">Устгах</button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

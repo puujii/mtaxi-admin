@@ -53,9 +53,9 @@ const SECTIONS: Array<{ key: Section; label: string; hint: string; fields: Array
   { key: 'prices', label: 'Жишээ үнэ', hint: 'Нүүр ба ангиллын хэсэгт харагдах жишээ. Тариф өөрчлөгдвөл эндээс засна', fields: [
     { name: 'distanceKm', label: 'Жишээ зай (км)', kind: 'number' },
     { name: 'durationMin', label: 'Жишээ хугацаа (мин)', kind: 'number' },
-    { name: 'economy', label: 'Энгийн (₮)', kind: 'number' },
-    { name: 'comfort', label: 'Тансаг (₮)', kind: 'number' },
-    { name: 'van', label: 'XL-VAN (₮)', kind: 'number' },
+    { name: 'economy', label: 'Даага (₮)', kind: 'number' },
+    { name: 'comfort', label: 'Хязаалан (₮)', kind: 'number' },
+    { name: 'van', label: 'Их морь - XL (₮)', kind: 'number' },
   ] },
   { key: 'announcement', label: 'Зарлал', hint: 'Сайтын дээд талд гарах туузан мэдэгдэл (урамшуулал, засвар)', fields: [
     { name: 'enabled', label: 'Харуулах', kind: 'toggle' },

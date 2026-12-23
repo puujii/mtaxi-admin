@@ -31,10 +31,19 @@ export const tripStatusLabel: Record<string, string> = {
   NO_DRIVERS: 'Жолооч олдоогүй',
 };
 
+/**
+ * Унааны ангиллууд, хямдаас үнэтэй рүү — серверийн `backend/src/config/vehicle-classes.ts`-тэй
+ * гар нийлсэн байна (ангилал нэмэх/нэр солиход хоёуланг засна).
+ */
+export const VEHICLE_CLASSES = ['ECONOMY', 'EV', 'COMFORT', 'SUV', 'VAN', 'LUXURY'] as const;
+
 export const vehicleClassLabel: Record<string, string> = {
-  ECONOMY: 'Энгийн',
-  COMFORT: 'Тансаг',
-  VAN: 'XL-VAN',
+  ECONOMY: 'Даага',
+  EV: 'Ногоон морь',
+  COMFORT: 'Хязаалан',
+  SUV: 'Соёолон',
+  VAN: 'Их морь',
+  LUXURY: 'Азарга',
 };
 
 export const badgeTone = (status: string): string => {
@@ -107,10 +116,21 @@ export const ledgerReasonLabel: Record<string, string> = {
   PAYOUT: 'Мөнгө шилжүүлсэн',
   CANCELLATION_FEE: 'Цуцлалтын хураамж',
   ADJUSTMENT: 'Операторын засвар',
+  REFERRAL_BONUS: 'Найз урих урамшуулал',
+  QUEST_BONUS: 'Жолоочийн урамшуулал',
 };
 
-/** Огноог оролтын талбарт тохирох хэлбэрээр (YYYY-MM-DD) */
-export const dateInput = (d: Date) => d.toISOString().slice(0, 10);
+/** Огноог оролтын талбарт тохирох хэлбэрээр (YYYY-MM-DD) — орон нутгийн өдрөөр (UTC биш:
+ *  УБ-д өглөө 08:00-оос өмнө toISOString өмнөх өдрийг өгдөг байсан) */
+export const dateInput = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** Зөвхөн өдөр: 2026.11.04 */
+export const day = (iso: string | null | undefined) => (iso ? dt(iso).slice(0, 10) : '-');
+
+export const weekdayLabel = ['Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя', 'Ня'];
 
 /** Тэмдэгтэй дүн: +5,000₮ / −640₮ */
 export const signedMnt = (n: number) =>
@@ -122,6 +142,19 @@ export const documentTypeLabel: Record<string, string> = {
   INSURANCE: 'Хариуцлагын даатгал',
   VEHICLE_PHOTO: 'Машины зураг',
 };
+
+export const documentSlotLabel: Record<string, string> = {
+  FRONT: 'урд тал',
+  BACK: 'ар тал',
+  LEFT: 'зүүн тал',
+  RIGHT: 'баруун тал',
+  INTERIOR_FRONT: 'салон (урд)',
+  INTERIOR_BACK: 'салон (хойд)',
+};
+
+/** "Жолоочийн үнэмлэх · ар тал" */
+export const documentLabel = (d: { type: string; slot?: string | null }) =>
+  `${documentTypeLabel[d.type] ?? d.type}${d.slot ? ` · ${documentSlotLabel[d.slot] ?? d.slot}` : ''}`;
 
 export const documentStatusLabel: Record<string, string> = {
   PENDING: 'Хянагдаж буй',

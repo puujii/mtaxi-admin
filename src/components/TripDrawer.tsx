@@ -142,6 +142,7 @@ export default function TripDrawer({ tripId, onClose }: { tripId: string; onClos
                         <tr><td>Урамшууллын хөнгөлөлт</td><td className="num">−{mnt(t.discount)}</td></tr>
                       )}
                       {t.waitingFee > 0 && <tr><td>Хүлээлгийн төлбөр</td><td className="num">+{mnt(t.waitingFee)}</td></tr>}
+                      {(t.systemFee ?? 0) > 0 && <tr><td>Гуравдагч системийн төлбөр</td><td className="num">+{mnt(t.systemFee ?? 0)}</td></tr>}
                       {t.carriedFee > 0 && <tr><td>Өмнөх цуцлалтын хураамж</td><td className="num">+{mnt(t.carriedFee)}</td></tr>}
                       {t.cancellationFee > 0 && <tr><td>Цуцлалтын хураамж</td><td className="num">{mnt(t.cancellationFee)}</td></tr>}
                       {t.tip > 0 && <tr><td>Гарын мөнгө</td><td className="num pos">+{mnt(t.tip)}</td></tr>}

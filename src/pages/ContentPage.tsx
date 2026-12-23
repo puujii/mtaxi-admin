@@ -32,6 +32,7 @@ export default function ContentPage() {
               <li><strong>Тусламж/FAQ</strong>: асуулт бүрийг мөрөнд, дараагийн мөрөнд хариуг бичнэ; хоосон мөрөөр тусгаарлана.</li>
               <li><strong>Үйлчилгээний нөхцөл, Нууцлал</strong>: хуульчаар хянуулсан эцсийн текст.</li>
               <li><strong>Эхлэлийн дэлгэц</strong>: гарчиг = уриа, текст = дэд уриа, зураг = сурталчилгааны зургийн URL (жишээ нь улирлын урамшуулал).</li>
+              <li><strong>Нүүр дэлгэцийн сурталчилгаа</strong>: зорчигчийн аппын нүүрэнд карт болж харагдана — гарчиг (товч), текст (1–2 өгүүлбэр), зураг (заавал биш). Хадгалаагүй үед карт гарахгүй; түр нуух бол гарчигт «-» бичнэ.</li>
               <li><strong>Холбоо барих</strong>: утас, и-мэйл, хаяг — апп дээр дарахад залгах/бичих боломжтой.</li>
             </ul>
           </div>
@@ -61,15 +62,18 @@ function Editor({ item, onSaved }: { item: ContentItem; onSaved: () => void }) {
     } catch (e) { setError(e instanceof ApiError ? e.message : 'Хадгалж чадсангүй'); } finally { setSaving(false); }
   };
 
+  // Зурагтай контент: эхлэлийн дэлгэц, зорчигчийн нүүрний сурталчилгаа
+  const hasImage = item.key === 'splash' || item.key === 'home_promo';
+
   return (
     <div className="card">
       <div className="form">
         <label>Гарчиг<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label>Текст
-          <textarea rows={item.key === 'splash' ? 3 : 18} value={body} onChange={(e) => setBody(e.target.value)} style={{ lineHeight: 1.5 }} />
+          <textarea rows={hasImage ? 3 : 18} value={body} onChange={(e) => setBody(e.target.value)} style={{ lineHeight: 1.5 }} />
         </label>
-        {item.key === 'splash' && (
-          <label>Сурталчилгааны зургийн URL (хоосон бол лого)
+        {hasImage && (
+          <label>{item.key === 'splash' ? 'Сурталчилгааны зургийн URL (хоосон бол лого)' : 'Сурталчилгааны зургийн URL (хоосон бол өнгөт карт)'}
             <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." />
           </label>
         )}
